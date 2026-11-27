@@ -30,9 +30,10 @@ O que já está pronto no projeto:
 
 ## 2. No Mac
 
-Precisa ter: Unity **6000.3.5f2** com o módulo *iOS Build Support*, **Xcode 26 ou mais novo**
+Precisa ter: Unity **6000.3.27f1** com o módulo *iOS Build Support*, **Xcode 26 ou mais novo**
 (a App Store exige o SDK do iOS 26), CocoaPods (`brew install cocoapods`) e uma Apple ID
-no time dono do app.
+no time dono do app. Não use o 6000.3.5f2: compilado com o Xcode 27, o app dele fecha ao
+abrir no iOS 27, porque não usa o ciclo de vida de UIScene.
 
 1. `git pull` e abra o projeto no Unity.
 2. **File > Build Profiles > iOS > Switch Platform.**
@@ -41,8 +42,9 @@ no time dono do app.
    App ID do AdMob `~6844724801`, iPhone + iPad.
 4. **Tools > Release > 3. Validar bloqueadores - iOS.** Esperado: 0 bloqueadores. O único
    aviso deve ser o Team ID (ele é escolhido no Xcode).
-5. Em Build Profiles, deixe **Development Build desmarcado** e clique em **Build** (não
-   "Build and Run"). Gere numa pasta fora de `Assets`, por exemplo `Builds/iOS`.
+5. **Tools > Release > 4. Gerar projeto Xcode - iOS** (gera em `Builds/iOS`, sem Development
+   Build). Ou, em Build Profiles, deixe **Development Build desmarcado** e clique em **Build**
+   (não "Build and Run"), numa pasta fora de `Assets`.
    No fim, o Unity roda o `pod install`. Se ele falhar, rode no Terminal:
 
    ```
@@ -54,7 +56,8 @@ no time dono do app.
 7. Alvo **Unity-iPhone > Signing & Capabilities**: *Automatically manage signing* ligado e
    **Team** = o time do app. Confira se aparecem *Push Notifications* e
    *Background Modes > Remote notifications*.
-8. Aba **General**: Version **2.2**, Build **1**.
+8. Aba **General**: Version **2.2** e o Build das Player Settings. O último enviado foi o
+   **3** (os builds 1 e 2 fecham ao abrir), então o próximo é o 4.
 9. Destino **Any iOS Device (arm64)** > **Product > Archive** > **Distribute App** >
    **App Store Connect** > **Upload**.
 
