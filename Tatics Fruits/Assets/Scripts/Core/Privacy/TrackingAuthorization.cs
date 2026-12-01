@@ -30,7 +30,22 @@ namespace Core.Privacy
 #if UNITY_IOS && !UNITY_EDITOR
         [DllImport("__Internal")] private static extern int FT_GetTrackingAuthorizationStatus();
         [DllImport("__Internal")] private static extern void FT_RequestTrackingAuthorization(NativeCallback callback);
+        [DllImport("__Internal")] private static extern string FT_CopyUserDefaultsString(string key);
 #endif
+
+        /// <summary>
+        /// Lê um valor que o formulário do Google (UMP) gravou no aparelho (padrão IAB TCF),
+        /// como IABTCF_gdprApplies ou IABTCF_PurposeConsents. Null se não existir.
+        /// Só no iOS; nas outras plataformas devolve null.
+        /// </summary>
+        public static string ReadConsentValue(string key)
+        {
+#if UNITY_IOS && !UNITY_EDITOR
+            return FT_CopyUserDefaultsString(key);
+#else
+            return null;
+#endif
+        }
 
         public static Status Current
         {

@@ -312,6 +312,11 @@ namespace Editor
             // Firebase Analytics começa desligado; ConsentManager liga após consentimento.
             plist.root.SetBoolean("FIREBASE_ANALYTICS_COLLECTION_ENABLED", false);
 
+            // Sem sinais de anúncio até o jogador permitir rastreamento (ATT); LoginManager libera via SetConsent.
+            plist.root.SetBoolean("GOOGLE_ANALYTICS_DEFAULT_ALLOW_AD_STORAGE", false);
+            plist.root.SetBoolean("GOOGLE_ANALYTICS_DEFAULT_ALLOW_AD_USER_DATA", false);
+            plist.root.SetBoolean("GOOGLE_ANALYTICS_DEFAULT_ALLOW_AD_PERSONALIZATION_SIGNALS", false);
+
             // Só HTTPS padrão do sistema: isento de criptografia de exportação.
             plist.root.SetBoolean("ITSAppUsesNonExemptEncryption", false);
 

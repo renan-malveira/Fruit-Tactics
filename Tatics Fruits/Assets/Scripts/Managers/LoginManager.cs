@@ -74,9 +74,27 @@ namespace Managers
                 if (dependencyStatus == DependencyStatus.Available)
                 {
                     // Firebase Analytics começa desligado (manifest/Info.plist) e só liga com consentimento.
+                    // Sinais de anúncio (IDFA, personalização) só com rastreamento permitido (ATT + formulário).
                     Core.Privacy.ConsentManager.WhenResolved(() =>
+                    {
+                        var analytics = Core.Privacy.ConsentManager.CanCollectAnalytics
+                            ? Firebase.Analytics.ConsentStatus.Granted
+                            : Firebase.Analytics.ConsentStatus.Denied;
+                        var ads = Core.Privacy.ConsentManager.CanTrack
+                            ? Firebase.Analytics.ConsentStatus.Granted
+                            : Firebase.Analytics.ConsentStatus.Denied;
+
+                        Firebase.Analytics.FirebaseAnalytics.SetConsent(
+                            new Dictionary<Firebase.Analytics.ConsentType, Firebase.Analytics.ConsentStatus>
+                            {
+                                { Firebase.Analytics.ConsentType.AnalyticsStorage, analytics },
+                                { Firebase.Analytics.ConsentType.AdStorage, ads },
+                                { Firebase.Analytics.ConsentType.AdUserData, ads },
+                                { Firebase.Analytics.ConsentType.AdPersonalization, ads },
+                            });
                         Firebase.Analytics.FirebaseAnalytics.SetAnalyticsCollectionEnabled(
-                            Core.Privacy.ConsentManager.CanCollectAnalytics));
+                            Core.Privacy.ConsentManager.CanCollectAnalytics);
+                    });
 
                     _firebaseAuth = FirebaseAuth.DefaultInstance;
                     _currentUser = _firebaseAuth.CurrentUser;

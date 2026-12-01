@@ -31,4 +31,20 @@ void FT_RequestTrackingAuthorization(FTTrackingCallback callback)
     if (callback != NULL) callback(3);
 }
 
+// Reads a value the Google consent form (UMP) saved in NSUserDefaults, such as
+// IABTCF_gdprApplies or IABTCF_PurposeConsents. Returns NULL if it is not set.
+// The string is malloc'd: the C# marshaller frees it.
+char* FT_CopyUserDefaultsString(const char* key)
+{
+    if (key == NULL) return NULL;
+
+    id value = [[NSUserDefaults standardUserDefaults] objectForKey:[NSString stringWithUTF8String:key]];
+    NSString* text = nil;
+    if ([value isKindOfClass:[NSString class]]) text = (NSString*)value;
+    else if ([value isKindOfClass:[NSNumber class]]) text = [(NSNumber*)value stringValue];
+
+    if (text == nil) return NULL;
+    return strdup([text UTF8String]);
+}
+
 }

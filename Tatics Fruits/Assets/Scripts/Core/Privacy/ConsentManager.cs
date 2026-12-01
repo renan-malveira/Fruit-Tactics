@@ -11,7 +11,8 @@ namespace Core.Privacy
     /// Ordem de privacidade do app:
     ///   1. Termos/LGPD aceitos (LgpdView)
     ///   2. Formulário de consentimento do Google (UMP) — aparece só onde a lei exige (EEE/Reino Unido/etc.)
-    ///   3. Pedido de rastreamento do iOS (ATT), se ainda não decidido
+    ///   3. Pedido de rastreamento do iOS (ATT), se ainda não decidido E o jogador não recusou no passo 2.
+    ///      A Apple (diretriz 5.1.1(iv)) rejeita o app se o ATT aparece depois de um "não" no formulário.
     ///   4. Libera anúncios, analytics e push
     ///
     /// Quem depende disso usa <see cref="WhenResolved"/> em vez de inicializar no Start.
@@ -40,6 +41,12 @@ namespace Core.Privacy
 
         /// <summary>Usuário aceitou os termos; push pode ser pedido.</summary>
         public static bool CanAskForNotifications { get; private set; }
+
+        /// <summary>
+        /// Rastreamento para anúncios liberado: o jogador não recusou no formulário do Google
+        /// e, no iOS, permitiu no ATT. Sem isso, nada de sinais de anúncio no Firebase.
+        /// </summary>
+        public static bool CanTrack { get; private set; }
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
         /// <summary>Só em build de desenvolvimento: simula usuário no EEE para testar o formulário.</summary>
@@ -155,6 +162,7 @@ namespace Core.Privacy
             CanRequestAds = false;
             CanCollectAnalytics = false;
             CanAskForNotifications = false;
+            CanTrack = false;
             PendingCallbacks.Clear();
             if (_instance != null) _instance._flowStarted = false;
         }
@@ -196,9 +204,11 @@ namespace Core.Privacy
                 {
                     if (updateError != null)
                     {
-                        // Sem rede, por exemplo. Segue com o que já estava salvo do último uso.
+                        // Sem rede, por exemplo. Segue com o que já estava salvo do último uso,
+                        // mas não pede o ATT: sem saber se o jogador está numa região que exige
+                        // o formulário, ele poderia aparecer antes da escolha. Tenta de novo no próximo início.
                         Debug.LogWarning($"[ConsentManager] Falha ao atualizar consentimento: {updateError.Message}");
-                        RequestTrackingThenFinish();
+                        Finish(editorFallback: false);
                         return;
                     }
 
@@ -219,9 +229,48 @@ namespace Core.Privacy
 
         private void RequestTrackingThenFinish()
         {
+            if (!ConsentFormAllowsTracking())
+            {
+                // O jogador recusou (ou ainda não respondeu) o formulário do Google.
+                // Não mostra o ATT: perguntar de novo depois de um "não" viola a diretriz 5.1.1(iv).
+                Debug.Log("[ConsentManager] Formulário recusado; ATT não será pedido.");
+                Finish(editorFallback: false);
+                return;
+            }
+
             // Se a mensagem de IDFA estiver configurada no AdMob, o UMP já mostrou o ATT
             // e aqui ele volta direto. Caso contrário, pedimos nós mesmos.
             TrackingAuthorization.RequestIfNeeded(_ => RunOnMainThread(() => Finish(editorFallback: false)));
+        }
+
+        /// <summary>
+        /// A escolha no formulário do Google permite rastreamento?
+        /// Onde o GDPR não se aplica, não há formulário e a decisão fica com o ATT.
+        /// Onde se aplica, exige consentimento nos propósitos do TCF 1 (guardar/acessar dados no aparelho),
+        /// 3 (criar perfil de anúncios personalizados) e 4 (usar esse perfil para escolher anúncios).
+        /// </summary>
+        private static bool ConsentFormAllowsTracking()
+        {
+#if UNITY_EDITOR
+            return true;
+#else
+            // Região regulada e o formulário ainda não foi respondido (não carregou, por exemplo).
+            if (ConsentInformation.ConsentStatus == ConsentStatus.Required)
+                return false;
+
+            if (TrackingAuthorization.ReadConsentValue("IABTCF_gdprApplies") != "1")
+                return true;
+
+            var purposes = TrackingAuthorization.ReadConsentValue("IABTCF_PurposeConsents") ?? string.Empty;
+            return HasPurposeConsent(purposes, 1) && HasPurposeConsent(purposes, 3) && HasPurposeConsent(purposes, 4);
+#endif
+        }
+
+        /// <summary>IABTCF_PurposeConsents é uma sequência de '0'/'1'; a posição 0 é o propósito 1.</summary>
+        private static bool HasPurposeConsent(string purposes, int purpose)
+        {
+            var index = purpose - 1;
+            return index >= 0 && index < purposes.Length && purposes[index] == '1';
         }
 
         private static void Finish(bool editorFallback)
@@ -231,6 +280,7 @@ namespace Core.Privacy
                 CanRequestAds = true;
                 CanCollectAnalytics = true;
                 CanAskForNotifications = true;
+                CanTrack = true;
             }
             else
             {
@@ -238,7 +288,7 @@ namespace Core.Privacy
             }
 
             IsResolved = true;
-            Debug.Log($"[ConsentManager] Resolvido. Ads={CanRequestAds} Analytics={CanCollectAnalytics} Push={CanAskForNotifications}");
+            Debug.Log($"[ConsentManager] Resolvido. Ads={CanRequestAds} Analytics={CanCollectAnalytics} Push={CanAskForNotifications} Track={CanTrack}");
 
             var callbacks = PendingCallbacks.ToArray();
             PendingCallbacks.Clear();
@@ -262,6 +312,11 @@ namespace Core.Privacy
             CanCollectAnalytics = !regulatedRegion;
 #endif
             CanAskForNotifications = true;
+
+            // No Android, TrackingAuthorization.Current sempre responde Authorized (ATT não existe).
+            CanTrack = CanRequestAds
+                       && ConsentFormAllowsTracking()
+                       && TrackingAuthorization.Current == TrackingAuthorization.Status.Authorized;
         }
 
         private static void RunOnMainThread(Action action)
